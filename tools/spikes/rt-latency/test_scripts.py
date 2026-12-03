@@ -150,7 +150,7 @@ class PreflightTest(unittest.TestCase):
         self.root, self.bin = self.tmp / "root", self.tmp / "bin"
         self.nvme = self.tmp / "nvme0n1"
         self.nvme.write_text("")
-        self.set("sys/kernel/realtime", "1\n")
+        self.set("proc/version", "Linux version 6.18.0 (builder) #1 SMP PREEMPT_RT Thu Jan 1 00:00:00 UTC 2026\n")
         self.set("sys/devices/system/cpu/isolated", "5-7\n")
         self.set("sys/devices/system/cpu/nohz_full", "5-7\n")
         self.set("proc/cmdline", "root=PARTLABEL=rootfsA rw isolcpus=managed_irq,domain,5-7 nohz_full=5-7 rcu_nocbs=5-7\n")
@@ -181,11 +181,11 @@ class PreflightTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_not_rt(self):
-        self.set("sys/kernel/realtime", "0\n")
+        self.set("proc/version", "Linux version 6.18.0 (builder) #1 SMP PREEMPT_DYNAMIC Thu Jan 1 00:00:00 UTC 2026\n")
         self.assert_refused("realtime")
 
-    def test_realtime_file_missing(self):
-        (self.root / "sys/kernel/realtime").unlink()
+    def test_version_file_missing(self):
+        (self.root / "proc/version").unlink()
         self.assert_refused("realtime")
 
     def test_cores_not_isolated(self):
@@ -276,6 +276,13 @@ print("# Histogram Overflows: 00000 00000 00000")
     "rtla": r"""record("rtla")
 with open(f"{state}/rtla.pid", "w") as f:
     f.write(str(os.getpid()))
+dma = os.environ["RTRUN_ROOT"] + "/dev/cpu_dma_latency"
+try:
+    held = os.fstat(9).st_ino == os.stat(dma).st_ino and open(dma, "rb").read() == bytes(4)
+except OSError:
+    held = False
+with open(f"{state}/dma-held", "a") as f:
+    f.write(f"{held}\n")
 if mode == "rtla-fails":
     sys.exit(1)
 if mode == "timerlat-loop-killed":
@@ -308,10 +315,11 @@ class RunTest(unittest.TestCase):
         self.results = self.tmp / "results"
         self.state.mkdir()
         (self.root / "run").mkdir(parents=True)
+        write(self.root / "dev/cpu_dma_latency", "")
         nvme = self.tmp / "nvme0n1"
         nvme.write_bytes(b"A" * (2 << 20))
         files = {
-            "sys/kernel/realtime": "1", "sys/devices/system/cpu/isolated": "5-7", "sys/devices/system/cpu/nohz_full": "5-7",
+            "proc/version": "Linux version 6.18.0 (builder) #1 SMP PREEMPT_RT Thu Jan 1 00:00:00 UTC 2026", "sys/devices/system/cpu/isolated": "5-7", "sys/devices/system/cpu/nohz_full": "5-7",
             "proc/cmdline": "rw isolcpus=managed_irq,domain,5-7 nohz_full=5-7 rcu_nocbs=5-7", "proc/interrupts": "",
             "proc/uptime": "1000.00 0", "sys/class/block/nvme0n1/size": "4096", "sys/class/block/nvme0n1/stat": "1 0 2",
         }
@@ -375,6 +383,13 @@ class RunTest(unittest.TestCase):
         self.assertEqual(list(self.state.iterdir()), [])
         self.assertFalse(self.results.exists())
 
+    def test_no_dma_latency_device_starts_nothing(self):
+        (self.root / "dev/cpu_dma_latency").unlink()
+        result = self.rt_run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("cpu_dma_latency", result.stderr)
+        self.assertEqual(list(self.state.iterdir()), [])
+
     def test_short_run(self):
         result = self.rt_run()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -387,6 +402,8 @@ class RunTest(unittest.TestCase):
         self.assertIn("segment=seg-0002 rc=0", segments)
         self.assertIn("finished=1 traces=1", segments)
         self.assertEqual(len(self.argv("rtla")), 2)
+        # every rtla segment runs under rt-run's own request to keep deep idle states off
+        self.assertEqual((self.state / "dma-held").read_text().split(), ["True", "True"])
         fio = self.argv("fio")[0].split()
         self.assertIn("--readonly", fio)
         self.assertEqual([a for a in fio if a.startswith("--rw=")], ["--rw=randread"])

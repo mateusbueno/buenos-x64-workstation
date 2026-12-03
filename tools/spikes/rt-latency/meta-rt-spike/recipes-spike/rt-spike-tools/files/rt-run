@@ -7,7 +7,7 @@
 #
 # Environment: DURATION (s, default 45000 = 12.5 h), NVME_DEV, FIO_RATE (default 500m, 0 = unlimited), WARMUP (s),
 #              MAX_TRACES (outlier traces kept, default 50), RESULTS_ROOT.
-# RTRUN_ROOT prefixes /sys, /proc and /run (tests only; process states are always read from the real system).
+# RTRUN_ROOT prefixes /sys, /proc, /run and /dev/cpu_dma_latency (tests only; process states are always read from the real system).
 set -u
 ROOT=${RTRUN_ROOT:-}
 
@@ -26,6 +26,9 @@ export NVME_DEV
 case "$DURATION$WARMUP$MAX_TRACES" in *[!0-9]*) echo "rt-run: DURATION, WARMUP and MAX_TRACES must be whole numbers" >&2; exit 2 ;; esac
 
 rt-preflight || exit 1
+
+DMA_LATENCY=$ROOT/dev/cpu_dma_latency
+[ -w "$DMA_LATENCY" ] || { echo "rt-run: cannot write $DMA_LATENCY: deep idle states could not be kept off" >&2; exit 1; }
 
 LOCK=$ROOT/run/rt-spike.lock
 if ! mkdir "$LOCK" 2>/dev/null; then
@@ -68,11 +71,13 @@ cleanup() {
 trap cleanup EXIT
 rm -f "$SCRATCH/stop-timerlat"
 
+is_rt() { if grep -qw PREEMPT_RT "$ROOT"/proc/version; then echo 1; else echo 0; fi; }
+
 # --- record the system under test -------------------------------------------------------------------
 meta format_version 1
 meta started_utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 meta kernel "$(uname -r)"
-meta realtime "$(cat "$ROOT"/sys/kernel/realtime)"
+meta realtime "$(is_rt)"
 meta isolated "$(cat "$ROOT"/sys/devices/system/cpu/isolated)"
 meta nohz_full "$(cat "$ROOT"/sys/devices/system/cpu/nohz_full)"
 meta cmdline "$(cat "$ROOT"/proc/cmdline)"
@@ -172,6 +177,11 @@ timerlat_loop() {
     echo "finished=1 traces=$traces" >> "$T/segments.txt"
 }
 
+# Deep idle stays off while this descriptor is open. cyclictest asks for the same, but only for its own lifetime, and rtla can
+# still be measuring after it: hold the request here until both are done.
+exec 9> "$DMA_LATENCY"
+printf '\000\000\000\000' >&9
+
 ct_start=$(uptime_s)
 if [ -z "$died" ] && [ "$aborted" -eq 0 ]; then
     cyclictest --mlockall --quiet --policy=fifo --priority=98 --threads=3 --affinity="$RT_LIST" --mainaffinity="$HK_LIST" \
@@ -217,6 +227,7 @@ if [ -n "$CT_PID" ]; then wait "$CT_PID"; ct_rc=$?; fi
 meta cyclictest_seconds $(($(uptime_s) - ct_start))
 meta cyclictest_rc "$ct_rc"
 if [ -n "$TL_PID" ]; then wait "$TL_PID"; fi
+exec 9>&-
 
 # a load that stopped before the measurement ended invalidates the run: check before stopping them
 if [ -z "$died" ]; then check_loads; fi
@@ -232,7 +243,7 @@ done
 meta died "${died# }"
 cat "$ROOT"/proc/interrupts > "$R/interrupts-end.txt"
 dmesg > "$R/dmesg-end.txt"
-meta realtime_end "$(cat "$ROOT"/sys/kernel/realtime)"
+meta realtime_end "$(is_rt)"
 meta governors_end "$(cat "$ROOT"/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor | sort -u | tr '\n' ' ' | sed 's/ $//')"
 meta aborted "$aborted"
 meta finished_utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)"

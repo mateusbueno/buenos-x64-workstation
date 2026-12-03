@@ -194,7 +194,7 @@ class AnalyzeTest(unittest.TestCase):
 
     def test_not_rt(self):
         self.edit("meta.env", "realtime=1\n", "realtime=0\n")
-        self.assert_invalid("/sys/kernel/realtime is not 1")
+        self.assert_invalid("kernel is not PREEMPT_RT")
 
     def test_not_isolated_or_wrong_governor(self):
         self.edit("meta.env", "isolated=5-7", "isolated=")

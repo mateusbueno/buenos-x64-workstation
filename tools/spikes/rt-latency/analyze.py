@@ -182,7 +182,7 @@ class Run:
         m = self.meta
         for key in ("realtime", "realtime_end"):
             if m.get(key) != "1":
-                self.invalid.append(f"/sys/kernel/realtime is not 1 ({key}={m.get(key, 'not recorded')})")
+                self.invalid.append(f"kernel is not PREEMPT_RT ({key}={m.get(key, 'not recorded')})")
         for key in ("isolated", "nohz_full"):
             if m.get(key) != "5-7":
                 self.invalid.append(f"cores 5-7 not isolated ({key}={m.get(key, 'not recorded')})")
@@ -415,7 +415,7 @@ def report(run):
     out = ["# Story 1.1 report: PREEMPT_RT latency on RK3588", "", f"**Analyzer verdict: {run.verdict}.**", "",
            f"**Decision:** {DECISION[run.verdict]}", "", "## System under test", "", "| Field | Value |", "|---|---|"]
     for label, key in (("Started (UTC)", "started_utc"), ("Board", "board"), ("Kernel", "kernel"),
-                       ("/sys/kernel/realtime", "realtime"), ("Command line", "cmdline"), ("NVMe", "nvme_model"),
+                       ("PREEMPT_RT (/proc/version)", "realtime"), ("Command line", "cmdline"), ("NVMe", "nvme_model"),
                        ("NVMe sampled blocks holding data", "nvme_sample_nonzero"), ("U-Boot (from device tree)", "uboot_version"),
                        ("Boot firmware (from serial log)", None), ("Cooling", None)):
         out.append(f"| {label} | {m.get(key, '') if key else ''} |")

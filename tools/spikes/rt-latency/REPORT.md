@@ -17,7 +17,7 @@
 | Boot loader that ran (from serial log) | |
 | DDR init and TF-A BL31 versions (from serial log) | |
 | Kernel version | |
-| `/sys/kernel/realtime` | |
+| PREEMPT_RT in `/proc/version` | |
 | Kernel command line | |
 | Image built from git commit | |
 | Results directory / archive | |

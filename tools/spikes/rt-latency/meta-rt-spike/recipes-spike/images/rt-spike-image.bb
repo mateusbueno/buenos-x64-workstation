@@ -41,6 +41,6 @@ rt_spike_authorized_keys() {
     if grep -q "PRIVATE KEY" "$keys"; then
         bbfatal "RT_SPIKE_AUTHORIZED_KEYS_FILE='$keys' holds a PRIVATE key: pass the .pub file"
     fi
-    install -d -m 0700 ${IMAGE_ROOTFS}/home/root/.ssh
-    install -m 0600 "$keys" ${IMAGE_ROOTFS}/home/root/.ssh/authorized_keys
+    install -d -m 0700 ${IMAGE_ROOTFS}${ROOT_HOME}/.ssh
+    install -m 0600 "$keys" ${IMAGE_ROOTFS}${ROOT_HOME}/.ssh/authorized_keys
 }

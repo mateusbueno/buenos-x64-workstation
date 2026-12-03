@@ -60,6 +60,20 @@ What the image does so that the vendor U-Boot can boot it from the card:
 
 The card still carries the mainline loader built by `meta-rockchip`, which is used only if the boot ROM or the SPI loader chooses it.
 
+**Observed on 2026-12-03 booting the vendor card (serial log):** the SPL that runs is the SPI one (`U-Boot SPL 2017.09-orangepi`, 30 Aug 2024, DDR init v1.16). It prints `Trying to boot from MMC1` and loads a FIT at sector `0x4000` of the SD card: TF-A BL31 (fwver v1.56) and the card's own U-Boot proper (built 31 Aug 2026). This image puts its `u-boot.itb` at that same sector (`loader2`), so the likely chain is SPI SPL, then this card's mainline U-Boot and BL31.
+
+**Observed on 2026-12-03 booting this spike image: boot loop, Linux never starts.** The SPI SPL loads the card's FIT, every hash check passes, it prints `Jumping to U-Boot(0x00800000) via ARM Trusted Firmware(0x00040000)`, and the board resets back to DDR init. No BL31 or U-Boot banner appears (49 jumps in one serial log). The cause is not confirmed; the suspect is the handoff from the vendor SPI SPL to the card's mainline FIT. The image does not boot on this board as built.
+
+**Hybrid image (the way to boot it without touching the SPI flash).** `make_hybrid.py` copies the audited `.wic` and replaces only the 4 MiB `loader2` region with the one from the vendor image that is known to boot this board (pinned by SHA-256). Extract the `.img` from `Orangepi5plus_1.2.2_debian_bookworm_desktop_xfce_linux6.1.99.7z`, then:
+
+```
+python3 -I tools/spikes/rt-latency/make_hybrid.py VENDOR.img build-rt-spike-output/rt-spike-image-orangepi-5-plus.wic build-rt-spike-output/rt-spike-image-orangepi-5-plus.hybrid.wic
+```
+
+Flash the `.hybrid.wic` as in section 2 (with `dd`; the `.wic.bmap` does not describe it). The boot chain is then entirely vendor firmware up to U-Boot `2017.09-orangepi`, which reads this image's extlinux file; kernel and root filesystem are unchanged. **The vendor TF-A BL31 stays resident under Linux and can affect worst-case latency, so `REPORT.md` must say the run used it.** The vendor binaries are proprietary: do not commit or share the hybrid image. Rebuilding with `build-image.sh` deletes it.
+
+**Observed on 2026-12-03 booting the hybrid image: it boots.** Serial log: DDR init v1.16, SPL `2017.09-orangepi`, TF-A BL31 v2.3 fwver v1.56 (built 27 Mar 2026), U-Boot `2017.09-orangepi` finds `/boot/extlinux/extlinux.conf` on `mmc 0:9`, Linux `6.18.52-yocto-standard` `SMP PREEMPT_RT` reaches multi-user with root autologin; NVMe and both RTL8125 ports are detected. The kernel command line matches `extlinux.conf`. The kernel lists `threadirqs` as unknown (PREEMPT_RT already threads interrupts). The image flashed that day put the SSH key under `/home/root` while root's home is `/root` (recipe since fixed): on such a card, run `mkdir -p /root/.ssh && cp /home/root/.ssh/authorized_keys /root/.ssh/ && chmod 700 /root/.ssh && chmod 600 /root/.ssh/authorized_keys` on the serial console (the image has no `install` command).
+
 **Unverified until the first boot, check each in the serial log:**
 
 1. Which loader runs: `U-Boot 2017.09-orangepi` (SPI) or a mainline `U-Boot 2026.x` (card). Record it, with the DDR init and BL31 version lines, in `REPORT.md`.
@@ -77,7 +91,7 @@ Boot firmware is part of the result: a latency measured on the vendor BL31 is a 
 You are logged in as root on the serial console. For SSH: wired Ethernet uses DHCP (the vendor system names the port `enP3p49s0`; the mainline name may differ). `ip addr` shows the address; `ssh root@<address>`.
 
 ```
-cat /sys/kernel/realtime        # 1
+cat /proc/version               # contains PREEMPT_RT (mainline has no /sys/kernel/realtime)
 cat /proc/cmdline
 rt-preflight                    # every line ok, otherwise rt-run refuses to start
 ```
@@ -112,7 +126,7 @@ Do not use the board during the run (serial or SSH commands add load and interru
 | `fio` | `--readonly`, raw NVMe, 64 KiB random read, O_DIRECT, queue depth 8, rate limited to 500 MiB/s (`FIO_RATE=0` removes the limit), cores 0-4 |
 | `stress-ng` | cores 0-4: 5 CPU, 2 VM (2 GiB), 2 sync-I/O, 1 hdd on tmpfs |
 
-Notes that affect interpretation: `cyclictest` holds `/dev/cpu_dma_latency` at 0 for the whole run, so deep CPU idle states are off while measuring (the engine would have to do the same); the two measurement tools run at the same time and each sees a little of the other; `rtla` has short gaps when it restarts after a trace.
+Notes that affect interpretation: `rt-run` (and `cyclictest`) hold `/dev/cpu_dma_latency` at 0 until both measurement tools have finished, so deep CPU idle states are off while measuring (the engine would have to do the same); the two measurement tools run at the same time and each sees a little of the other; `rtla` has short gaps when it restarts after a trace.
 
 If a load or measurement process dies, the run stops early and is INVALID. A short trial (`DURATION=300 rt-run`) checks the plumbing and is also INVALID by design. The lock `/run/rt-spike.lock` is in RAM, so a reboot after a crash or power loss clears it.
 
@@ -126,6 +140,6 @@ python3 tools/spikes/rt-latency/analyze.py <run> --histograms hist.csv --report 
 
 Without a network, power off cleanly and read the SD card on a Linux machine.
 
-PASS needs every condition: at least 12 h; maximum wakeup latency at most 100 us on every core 5-7 (cyclictest and rtla timerlat thread latency, including outliers in saved traces); fio at least 400 MB/s; no process died; no histogram overflow; every required file present; `/sys/kernel/realtime` = 1. The required files are `meta.env`, `cyclictest.txt`, `timerlat/segments.txt`, each `timerlat/seg-*.txt` it lists (and the `.trace.txt.gz` of a segment that stopped on the threshold), `fio.json`, `dsp-load.txt`, `loads.txt` and `stress-ng.log`. The analyzer does not check `monitor.csv`, `dmesg-*.txt`, `interrupts-*.txt` or `kernel-config.gz`: look at temperature and frequency in `monitor.csv` by hand. Fill `REPORT.md` from the output, the serial log and the traces (`timerlat/*.trace.txt.gz` plus the auto-analysis in `timerlat/seg-*.txt`).
+PASS needs every condition: at least 12 h; maximum wakeup latency at most 100 us on every core 5-7 (cyclictest and rtla timerlat thread latency, including outliers in saved traces); fio at least 400 MB/s; no process died; no histogram overflow; every required file present; `/proc/version` reporting PREEMPT_RT. The required files are `meta.env`, `cyclictest.txt`, `timerlat/segments.txt`, each `timerlat/seg-*.txt` it lists (and the `.trace.txt.gz` of a segment that stopped on the threshold), `fio.json`, `dsp-load.txt`, `loads.txt` and `stress-ng.log`. The analyzer does not check `monitor.csv`, `dmesg-*.txt`, `interrupts-*.txt` or `kernel-config.gz`: look at temperature and frequency in `monitor.csv` by hand. Fill `REPORT.md` from the output, the serial log and the traces (`timerlat/*.trace.txt.gz` plus the auto-analysis in `timerlat/seg-*.txt`).
 
 Only after a measured run may the product placeholders (`preempt-rt.cfg`, `velora-bootargs.inc`) be replaced by `rt-latency.cfg` and `bootargs.inc`.

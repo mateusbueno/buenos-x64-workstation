@@ -11,9 +11,12 @@ fail() { echo "preflight FAILED [$1]: $2" >&2; failed=1; }
 ok() { echo "preflight ok [$1]: $2"; }
 read_file() { cat "$ROOT$1" 2>/dev/null; }
 
-v=$(read_file /sys/kernel/realtime)
-if [ "$v" = 1 ]; then ok realtime "/sys/kernel/realtime = 1"
-else fail realtime "/sys/kernel/realtime is '${v:-missing}', not 1: this is not a PREEMPT_RT kernel"; fi
+# mainline has no /sys/kernel/realtime (it came from the out-of-tree RT patches): the build banner is what says PREEMPT_RT
+v=$(read_file /proc/version)
+case " $v " in
+    *" PREEMPT_RT "*) ok realtime "/proc/version reports PREEMPT_RT" ;;
+    *) fail realtime "/proc/version does not report PREEMPT_RT: '${v:-missing}'" ;;
+esac
 
 for f in isolated nohz_full; do
     v=$(read_file /sys/devices/system/cpu/$f)
