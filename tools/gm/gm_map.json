@@ -1,0 +1,797 @@
+{
+  "schema": 1,
+  "comment": "General MIDI level 1. instrument_key is the librarian's SF2 key (bank:program). Percussion is MIDI channel 10 (index 9), kit instrument_key 128:0.",
+  "families": [
+    "Piano",
+    "Chromatic Percussion",
+    "Organ",
+    "Guitar",
+    "Bass",
+    "Strings",
+    "Ensemble",
+    "Brass",
+    "Reed",
+    "Pipe",
+    "Synth Lead",
+    "Synth Pad",
+    "Synth Effects",
+    "Ethnic",
+    "Percussive",
+    "Sound Effects"
+  ],
+  "programs": [
+    {
+      "program": 0,
+      "name": "Acoustic Grand Piano",
+      "family": "Piano",
+      "instrument_key": "0:0"
+    },
+    {
+      "program": 1,
+      "name": "Bright Acoustic Piano",
+      "family": "Piano",
+      "instrument_key": "0:1"
+    },
+    {
+      "program": 2,
+      "name": "Electric Grand Piano",
+      "family": "Piano",
+      "instrument_key": "0:2"
+    },
+    {
+      "program": 3,
+      "name": "Honky-tonk Piano",
+      "family": "Piano",
+      "instrument_key": "0:3"
+    },
+    {
+      "program": 4,
+      "name": "Electric Piano 1",
+      "family": "Piano",
+      "instrument_key": "0:4"
+    },
+    {
+      "program": 5,
+      "name": "Electric Piano 2",
+      "family": "Piano",
+      "instrument_key": "0:5"
+    },
+    {
+      "program": 6,
+      "name": "Harpsichord",
+      "family": "Piano",
+      "instrument_key": "0:6"
+    },
+    {
+      "program": 7,
+      "name": "Clavinet",
+      "family": "Piano",
+      "instrument_key": "0:7"
+    },
+    {
+      "program": 8,
+      "name": "Celesta",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:8"
+    },
+    {
+      "program": 9,
+      "name": "Glockenspiel",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:9"
+    },
+    {
+      "program": 10,
+      "name": "Music Box",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:10"
+    },
+    {
+      "program": 11,
+      "name": "Vibraphone",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:11"
+    },
+    {
+      "program": 12,
+      "name": "Marimba",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:12"
+    },
+    {
+      "program": 13,
+      "name": "Xylophone",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:13"
+    },
+    {
+      "program": 14,
+      "name": "Tubular Bells",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:14"
+    },
+    {
+      "program": 15,
+      "name": "Dulcimer",
+      "family": "Chromatic Percussion",
+      "instrument_key": "0:15"
+    },
+    {
+      "program": 16,
+      "name": "Drawbar Organ",
+      "family": "Organ",
+      "instrument_key": "0:16"
+    },
+    {
+      "program": 17,
+      "name": "Percussive Organ",
+      "family": "Organ",
+      "instrument_key": "0:17"
+    },
+    {
+      "program": 18,
+      "name": "Rock Organ",
+      "family": "Organ",
+      "instrument_key": "0:18"
+    },
+    {
+      "program": 19,
+      "name": "Church Organ",
+      "family": "Organ",
+      "instrument_key": "0:19"
+    },
+    {
+      "program": 20,
+      "name": "Reed Organ",
+      "family": "Organ",
+      "instrument_key": "0:20"
+    },
+    {
+      "program": 21,
+      "name": "Accordion",
+      "family": "Organ",
+      "instrument_key": "0:21"
+    },
+    {
+      "program": 22,
+      "name": "Harmonica",
+      "family": "Organ",
+      "instrument_key": "0:22"
+    },
+    {
+      "program": 23,
+      "name": "Tango Accordion",
+      "family": "Organ",
+      "instrument_key": "0:23"
+    },
+    {
+      "program": 24,
+      "name": "Acoustic Guitar (nylon)",
+      "family": "Guitar",
+      "instrument_key": "0:24"
+    },
+    {
+      "program": 25,
+      "name": "Acoustic Guitar (steel)",
+      "family": "Guitar",
+      "instrument_key": "0:25"
+    },
+    {
+      "program": 26,
+      "name": "Electric Guitar (jazz)",
+      "family": "Guitar",
+      "instrument_key": "0:26"
+    },
+    {
+      "program": 27,
+      "name": "Electric Guitar (clean)",
+      "family": "Guitar",
+      "instrument_key": "0:27"
+    },
+    {
+      "program": 28,
+      "name": "Electric Guitar (muted)",
+      "family": "Guitar",
+      "instrument_key": "0:28"
+    },
+    {
+      "program": 29,
+      "name": "Overdriven Guitar",
+      "family": "Guitar",
+      "instrument_key": "0:29"
+    },
+    {
+      "program": 30,
+      "name": "Distortion Guitar",
+      "family": "Guitar",
+      "instrument_key": "0:30"
+    },
+    {
+      "program": 31,
+      "name": "Guitar Harmonics",
+      "family": "Guitar",
+      "instrument_key": "0:31"
+    },
+    {
+      "program": 32,
+      "name": "Acoustic Bass",
+      "family": "Bass",
+      "instrument_key": "0:32"
+    },
+    {
+      "program": 33,
+      "name": "Electric Bass (finger)",
+      "family": "Bass",
+      "instrument_key": "0:33"
+    },
+    {
+      "program": 34,
+      "name": "Electric Bass (pick)",
+      "family": "Bass",
+      "instrument_key": "0:34"
+    },
+    {
+      "program": 35,
+      "name": "Fretless Bass",
+      "family": "Bass",
+      "instrument_key": "0:35"
+    },
+    {
+      "program": 36,
+      "name": "Slap Bass 1",
+      "family": "Bass",
+      "instrument_key": "0:36"
+    },
+    {
+      "program": 37,
+      "name": "Slap Bass 2",
+      "family": "Bass",
+      "instrument_key": "0:37"
+    },
+    {
+      "program": 38,
+      "name": "Synth Bass 1",
+      "family": "Bass",
+      "instrument_key": "0:38"
+    },
+    {
+      "program": 39,
+      "name": "Synth Bass 2",
+      "family": "Bass",
+      "instrument_key": "0:39"
+    },
+    {
+      "program": 40,
+      "name": "Violin",
+      "family": "Strings",
+      "instrument_key": "0:40"
+    },
+    {
+      "program": 41,
+      "name": "Viola",
+      "family": "Strings",
+      "instrument_key": "0:41"
+    },
+    {
+      "program": 42,
+      "name": "Cello",
+      "family": "Strings",
+      "instrument_key": "0:42"
+    },
+    {
+      "program": 43,
+      "name": "Contrabass",
+      "family": "Strings",
+      "instrument_key": "0:43"
+    },
+    {
+      "program": 44,
+      "name": "Tremolo Strings",
+      "family": "Strings",
+      "instrument_key": "0:44"
+    },
+    {
+      "program": 45,
+      "name": "Pizzicato Strings",
+      "family": "Strings",
+      "instrument_key": "0:45"
+    },
+    {
+      "program": 46,
+      "name": "Orchestral Harp",
+      "family": "Strings",
+      "instrument_key": "0:46"
+    },
+    {
+      "program": 47,
+      "name": "Timpani",
+      "family": "Strings",
+      "instrument_key": "0:47"
+    },
+    {
+      "program": 48,
+      "name": "String Ensemble 1",
+      "family": "Ensemble",
+      "instrument_key": "0:48"
+    },
+    {
+      "program": 49,
+      "name": "String Ensemble 2",
+      "family": "Ensemble",
+      "instrument_key": "0:49"
+    },
+    {
+      "program": 50,
+      "name": "Synth Strings 1",
+      "family": "Ensemble",
+      "instrument_key": "0:50"
+    },
+    {
+      "program": 51,
+      "name": "Synth Strings 2",
+      "family": "Ensemble",
+      "instrument_key": "0:51"
+    },
+    {
+      "program": 52,
+      "name": "Choir Aahs",
+      "family": "Ensemble",
+      "instrument_key": "0:52"
+    },
+    {
+      "program": 53,
+      "name": "Voice Oohs",
+      "family": "Ensemble",
+      "instrument_key": "0:53"
+    },
+    {
+      "program": 54,
+      "name": "Synth Voice",
+      "family": "Ensemble",
+      "instrument_key": "0:54"
+    },
+    {
+      "program": 55,
+      "name": "Orchestra Hit",
+      "family": "Ensemble",
+      "instrument_key": "0:55"
+    },
+    {
+      "program": 56,
+      "name": "Trumpet",
+      "family": "Brass",
+      "instrument_key": "0:56"
+    },
+    {
+      "program": 57,
+      "name": "Trombone",
+      "family": "Brass",
+      "instrument_key": "0:57"
+    },
+    {
+      "program": 58,
+      "name": "Tuba",
+      "family": "Brass",
+      "instrument_key": "0:58"
+    },
+    {
+      "program": 59,
+      "name": "Muted Trumpet",
+      "family": "Brass",
+      "instrument_key": "0:59"
+    },
+    {
+      "program": 60,
+      "name": "French Horn",
+      "family": "Brass",
+      "instrument_key": "0:60"
+    },
+    {
+      "program": 61,
+      "name": "Brass Section",
+      "family": "Brass",
+      "instrument_key": "0:61"
+    },
+    {
+      "program": 62,
+      "name": "Synth Brass 1",
+      "family": "Brass",
+      "instrument_key": "0:62"
+    },
+    {
+      "program": 63,
+      "name": "Synth Brass 2",
+      "family": "Brass",
+      "instrument_key": "0:63"
+    },
+    {
+      "program": 64,
+      "name": "Soprano Sax",
+      "family": "Reed",
+      "instrument_key": "0:64"
+    },
+    {
+      "program": 65,
+      "name": "Alto Sax",
+      "family": "Reed",
+      "instrument_key": "0:65"
+    },
+    {
+      "program": 66,
+      "name": "Tenor Sax",
+      "family": "Reed",
+      "instrument_key": "0:66"
+    },
+    {
+      "program": 67,
+      "name": "Baritone Sax",
+      "family": "Reed",
+      "instrument_key": "0:67"
+    },
+    {
+      "program": 68,
+      "name": "Oboe",
+      "family": "Reed",
+      "instrument_key": "0:68"
+    },
+    {
+      "program": 69,
+      "name": "English Horn",
+      "family": "Reed",
+      "instrument_key": "0:69"
+    },
+    {
+      "program": 70,
+      "name": "Bassoon",
+      "family": "Reed",
+      "instrument_key": "0:70"
+    },
+    {
+      "program": 71,
+      "name": "Clarinet",
+      "family": "Reed",
+      "instrument_key": "0:71"
+    },
+    {
+      "program": 72,
+      "name": "Piccolo",
+      "family": "Pipe",
+      "instrument_key": "0:72"
+    },
+    {
+      "program": 73,
+      "name": "Flute",
+      "family": "Pipe",
+      "instrument_key": "0:73"
+    },
+    {
+      "program": 74,
+      "name": "Recorder",
+      "family": "Pipe",
+      "instrument_key": "0:74"
+    },
+    {
+      "program": 75,
+      "name": "Pan Flute",
+      "family": "Pipe",
+      "instrument_key": "0:75"
+    },
+    {
+      "program": 76,
+      "name": "Blown Bottle",
+      "family": "Pipe",
+      "instrument_key": "0:76"
+    },
+    {
+      "program": 77,
+      "name": "Shakuhachi",
+      "family": "Pipe",
+      "instrument_key": "0:77"
+    },
+    {
+      "program": 78,
+      "name": "Whistle",
+      "family": "Pipe",
+      "instrument_key": "0:78"
+    },
+    {
+      "program": 79,
+      "name": "Ocarina",
+      "family": "Pipe",
+      "instrument_key": "0:79"
+    },
+    {
+      "program": 80,
+      "name": "Lead 1 (square)",
+      "family": "Synth Lead",
+      "instrument_key": "0:80"
+    },
+    {
+      "program": 81,
+      "name": "Lead 2 (sawtooth)",
+      "family": "Synth Lead",
+      "instrument_key": "0:81"
+    },
+    {
+      "program": 82,
+      "name": "Lead 3 (calliope)",
+      "family": "Synth Lead",
+      "instrument_key": "0:82"
+    },
+    {
+      "program": 83,
+      "name": "Lead 4 (chiff)",
+      "family": "Synth Lead",
+      "instrument_key": "0:83"
+    },
+    {
+      "program": 84,
+      "name": "Lead 5 (charang)",
+      "family": "Synth Lead",
+      "instrument_key": "0:84"
+    },
+    {
+      "program": 85,
+      "name": "Lead 6 (voice)",
+      "family": "Synth Lead",
+      "instrument_key": "0:85"
+    },
+    {
+      "program": 86,
+      "name": "Lead 7 (fifths)",
+      "family": "Synth Lead",
+      "instrument_key": "0:86"
+    },
+    {
+      "program": 87,
+      "name": "Lead 8 (bass + lead)",
+      "family": "Synth Lead",
+      "instrument_key": "0:87"
+    },
+    {
+      "program": 88,
+      "name": "Pad 1 (new age)",
+      "family": "Synth Pad",
+      "instrument_key": "0:88"
+    },
+    {
+      "program": 89,
+      "name": "Pad 2 (warm)",
+      "family": "Synth Pad",
+      "instrument_key": "0:89"
+    },
+    {
+      "program": 90,
+      "name": "Pad 3 (polysynth)",
+      "family": "Synth Pad",
+      "instrument_key": "0:90"
+    },
+    {
+      "program": 91,
+      "name": "Pad 4 (choir)",
+      "family": "Synth Pad",
+      "instrument_key": "0:91"
+    },
+    {
+      "program": 92,
+      "name": "Pad 5 (bowed)",
+      "family": "Synth Pad",
+      "instrument_key": "0:92"
+    },
+    {
+      "program": 93,
+      "name": "Pad 6 (metallic)",
+      "family": "Synth Pad",
+      "instrument_key": "0:93"
+    },
+    {
+      "program": 94,
+      "name": "Pad 7 (halo)",
+      "family": "Synth Pad",
+      "instrument_key": "0:94"
+    },
+    {
+      "program": 95,
+      "name": "Pad 8 (sweep)",
+      "family": "Synth Pad",
+      "instrument_key": "0:95"
+    },
+    {
+      "program": 96,
+      "name": "FX 1 (rain)",
+      "family": "Synth Effects",
+      "instrument_key": "0:96"
+    },
+    {
+      "program": 97,
+      "name": "FX 2 (soundtrack)",
+      "family": "Synth Effects",
+      "instrument_key": "0:97"
+    },
+    {
+      "program": 98,
+      "name": "FX 3 (crystal)",
+      "family": "Synth Effects",
+      "instrument_key": "0:98"
+    },
+    {
+      "program": 99,
+      "name": "FX 4 (atmosphere)",
+      "family": "Synth Effects",
+      "instrument_key": "0:99"
+    },
+    {
+      "program": 100,
+      "name": "FX 5 (brightness)",
+      "family": "Synth Effects",
+      "instrument_key": "0:100"
+    },
+    {
+      "program": 101,
+      "name": "FX 6 (goblins)",
+      "family": "Synth Effects",
+      "instrument_key": "0:101"
+    },
+    {
+      "program": 102,
+      "name": "FX 7 (echoes)",
+      "family": "Synth Effects",
+      "instrument_key": "0:102"
+    },
+    {
+      "program": 103,
+      "name": "FX 8 (sci-fi)",
+      "family": "Synth Effects",
+      "instrument_key": "0:103"
+    },
+    {
+      "program": 104,
+      "name": "Sitar",
+      "family": "Ethnic",
+      "instrument_key": "0:104"
+    },
+    {
+      "program": 105,
+      "name": "Banjo",
+      "family": "Ethnic",
+      "instrument_key": "0:105"
+    },
+    {
+      "program": 106,
+      "name": "Shamisen",
+      "family": "Ethnic",
+      "instrument_key": "0:106"
+    },
+    {
+      "program": 107,
+      "name": "Koto",
+      "family": "Ethnic",
+      "instrument_key": "0:107"
+    },
+    {
+      "program": 108,
+      "name": "Kalimba",
+      "family": "Ethnic",
+      "instrument_key": "0:108"
+    },
+    {
+      "program": 109,
+      "name": "Bag pipe",
+      "family": "Ethnic",
+      "instrument_key": "0:109"
+    },
+    {
+      "program": 110,
+      "name": "Fiddle",
+      "family": "Ethnic",
+      "instrument_key": "0:110"
+    },
+    {
+      "program": 111,
+      "name": "Shanai",
+      "family": "Ethnic",
+      "instrument_key": "0:111"
+    },
+    {
+      "program": 112,
+      "name": "Tinkle Bell",
+      "family": "Percussive",
+      "instrument_key": "0:112"
+    },
+    {
+      "program": 113,
+      "name": "Agogo",
+      "family": "Percussive",
+      "instrument_key": "0:113"
+    },
+    {
+      "program": 114,
+      "name": "Steel Drums",
+      "family": "Percussive",
+      "instrument_key": "0:114"
+    },
+    {
+      "program": 115,
+      "name": "Woodblock",
+      "family": "Percussive",
+      "instrument_key": "0:115"
+    },
+    {
+      "program": 116,
+      "name": "Taiko Drum",
+      "family": "Percussive",
+      "instrument_key": "0:116"
+    },
+    {
+      "program": 117,
+      "name": "Melodic Tom",
+      "family": "Percussive",
+      "instrument_key": "0:117"
+    },
+    {
+      "program": 118,
+      "name": "Synth Drum",
+      "family": "Percussive",
+      "instrument_key": "0:118"
+    },
+    {
+      "program": 119,
+      "name": "Reverse Cymbal",
+      "family": "Percussive",
+      "instrument_key": "0:119"
+    },
+    {
+      "program": 120,
+      "name": "Guitar Fret Noise",
+      "family": "Sound Effects",
+      "instrument_key": "0:120"
+    },
+    {
+      "program": 121,
+      "name": "Breath Noise",
+      "family": "Sound Effects",
+      "instrument_key": "0:121"
+    },
+    {
+      "program": 122,
+      "name": "Seashore",
+      "family": "Sound Effects",
+      "instrument_key": "0:122"
+    },
+    {
+      "program": 123,
+      "name": "Bird Tweet",
+      "family": "Sound Effects",
+      "instrument_key": "0:123"
+    },
+    {
+      "program": 124,
+      "name": "Telephone Ring",
+      "family": "Sound Effects",
+      "instrument_key": "0:124"
+    },
+    {
+      "program": 125,
+      "name": "Helicopter",
+      "family": "Sound Effects",
+      "instrument_key": "0:125"
+    },
+    {
+      "program": 126,
+      "name": "Applause",
+      "family": "Sound Effects",
+      "instrument_key": "0:126"
+    },
+    {
+      "program": 127,
+      "name": "Gunshot",
+      "family": "Sound Effects",
+      "instrument_key": "0:127"
+    }
+  ],
+  "percussion": {
+    "channel": 10,
+    "instrument_key": "128:0",
+    "name": "Standard Kit"
+  }
+}

@@ -67,6 +67,41 @@ bool normalise_packet(const std::uint32_t* words, std::size_t count, std::size_t
   return false;
 }
 
+// Tracks Bank Select (CC0 / CC32, which still flow on as ordinary controllers) and queues Program Change. True when the packet was a Program Change.
+bool MidiIngest::route_program_change(std::uint32_t mt, const std::uint32_t* words) noexcept {
+  if (mt != 0x2 && mt != core::Ump::kMessageTypeChannelVoice2) return false;
+  const std::uint32_t w0 = words[0];
+  const std::uint32_t status = (w0 >> 20) & 0xF;
+  const std::uint32_t ch = (w0 >> 16) & 0xF;
+  if (status == core::Ump::kStatusControlChange) {
+    const std::uint32_t idx = (w0 >> 8) & 0x7F;
+    if (idx == 0 || idx == 32) {
+      const std::uint8_t v = static_cast<std::uint8_t>(mt == 0x2 ? (w0 & 0x7F) : (words[1] >> 25));
+      (idx == 0 ? bank_msb_ : bank_lsb_)[ch] = v;
+      bank_seen_[ch] = true;
+    }
+    return false;
+  }
+  if (status != 0xC) return false;
+  ProgramChangeEvent ev;
+  ev.channel = static_cast<std::uint8_t>(ch);
+  if (mt == 0x2) {
+    ev.program = static_cast<std::uint8_t>((w0 >> 8) & 0x7F);
+  } else {
+    ev.program = static_cast<std::uint8_t>((words[1] >> 24) & 0x7F);
+    if (w0 & 0x1u) {
+      bank_msb_[ch] = static_cast<std::uint8_t>((words[1] >> 8) & 0x7F);
+      bank_lsb_[ch] = static_cast<std::uint8_t>(words[1] & 0x7F);
+      bank_seen_[ch] = true;
+    }
+  }
+  ev.bank_valid = bank_seen_[ch];
+  ev.bank = static_cast<std::uint16_t>((bank_msb_[ch] << 7) | bank_lsb_[ch]);
+  if (pc_queue_->push(ev)) counters_.program_changes.fetch_add(1, std::memory_order_relaxed);
+  else counters_.program_changes_dropped.fetch_add(1, std::memory_order_relaxed);
+  return true;
+}
+
 void MidiIngest::on_ump_port(ports::MidiPortKind port, const std::uint32_t* words, std::size_t count, std::uint64_t host_ns) noexcept {
   while (count > 0) {
     const std::uint32_t w0 = words[0];
@@ -115,6 +150,12 @@ void MidiIngest::on_ump_port(ports::MidiPortKind port, const std::uint32_t* word
         count -= need;
         continue;
       }
+    }
+
+    if (pc_queue_ && route_program_change(mt, words)) {
+      words += need;
+      count -= need;
+      continue;
     }
 
     std::size_t used = 0;

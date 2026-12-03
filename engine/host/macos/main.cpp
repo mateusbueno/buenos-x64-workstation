@@ -439,6 +439,8 @@ int main(int argc, char** argv) {
   auto control_queue = std::make_unique<host::ControlEventQueue>();
   host::RenderDriver driver(*renderer, *queue, {}, control_queue.get());
   host::MidiIngest ingest(*queue);
+  auto pc_queue = std::make_unique<host::ProgramChangeQueue>();  // MIDI Program Change + Bank Select -> the edit session (control thread)
+  ingest.set_program_change_queue(pc_queue.get());
 
   // Control plane: the first snapshot generation comes from the committed dev configuration and is
   // published before audio runs; an invalid file stops the engine here with a clear error.
@@ -664,6 +666,7 @@ int main(int argc, char** argv) {
       edits = std::make_unique<host::EditSession>(plane, *scenes, *live_store, setlist_store.get(), setlists.get(), switch_port.get(), eo);
       edits->attach(*loader);
       edits->attach(*switcher);
+      edits->set_program_change_queue(pc_queue.get(), &resolver);
       live_view = std::make_unique<host::LiveSetViewService>(plane, *live_store, resolver, edits.get(), switch_port.get());
       if (boot_resolved && !bootstrap) {
         // Story 8.9: the boot target's setlist and scene, applied before the control server serves anything. NO SETLIST is the state a Live Set loaded at start

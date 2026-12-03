@@ -25,6 +25,15 @@ using HostEventQueue = core::SpscQueue<StampedUmp, 1024>;
 // Lock-free queue for 64-bit SysEx UMP packets (MIDI input thread -> control thread).
 using SysexPacketQueue = core::SpscQueue<core::Ump, 4096>;
 
+// A MIDI Program Change with the Bank Select (CC0/CC32) last seen on its channel (MIDI input thread -> control thread).
+struct ProgramChangeEvent {
+  std::uint8_t channel = 0;   // 0..15
+  std::uint8_t program = 0;   // 0..127
+  std::uint16_t bank = 0;     // (CC0 << 7) | CC32
+  bool bank_valid = false;    // a Bank Select was seen on this channel (or the MIDI 2.0 bank-valid bit was set)
+};
+using ProgramChangeQueue = core::SpscQueue<ProgramChangeEvent, 256>;
+
 // Scale a 7-bit MIDI 1.0 velocity to 16 bits (bit-repeat, 127 -> 65535, 0 -> 0).
 constexpr std::uint32_t scale_velocity_7_to_16(std::uint32_t v) noexcept {
   v &= 0x7F;
@@ -60,6 +69,8 @@ struct MidiIngestCounters {
   std::atomic<std::uint64_t> controllers_dropped{0};  // controllers (and mapped parameter events) shed because the queue had only note headroom left
   std::atomic<std::uint64_t> sysex_packets{0};  // 64-bit SysEx UMP packets queued for control thread
   std::atomic<std::uint64_t> sysex_dropped{0};  // SysEx packets dropped because sysex queue was full
+  std::atomic<std::uint64_t> program_changes{0};          // Program Changes queued for the control thread (only with a program change queue attached)
+  std::atomic<std::uint64_t> program_changes_dropped{0};  // Program Changes dropped because that queue was full
   std::atomic<std::uint64_t> ignored{0};        // messages that are not notes, controllers, pedal or sysex (or truncated packets)
   std::atomic<std::uint64_t> queue_full{0};     // dropped because the audio side is behind
   std::atomic<std::uint64_t> clock_forwarded{0};  // Story 7.7: realtime clock messages (F8 / FA / FB / FC) of the selected port, queued for the follower
@@ -88,9 +99,17 @@ class MidiIngest final : public ports::UmpSink {
   void set_sysex_queue(SysexPacketQueue* q) noexcept { sysex_queue_ = q; }
   SysexPacketQueue* sysex_queue() const noexcept { return sysex_queue_; }
 
+  // Program Change (+ Bank Select) goes to this queue for the control thread, never to the audio queue. Without one a Program Change is counted as ignored.
+  void set_program_change_queue(ProgramChangeQueue* q) noexcept { pc_queue_ = q; }
+  ProgramChangeQueue* program_change_queue() const noexcept { return pc_queue_; }
+
  private:
+  bool route_program_change(std::uint32_t mt, const std::uint32_t* words) noexcept;
   HostEventQueue& queue_;
   SysexPacketQueue* sysex_queue_{nullptr};
+  ProgramChangeQueue* pc_queue_{nullptr};
+  std::uint8_t bank_msb_[16]{}, bank_lsb_[16]{};
+  bool bank_seen_[16]{};
   MidiIngestCounters counters_;
   std::atomic<core::ClockSource> clock_source_{core::ClockSource::kInternal};
   std::atomic<std::uint64_t> last_stamp_ns_{0};

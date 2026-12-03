@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "comment": "The factory General-MIDI bank. The file is fetched by fetch_gm_bank.py (never committed: *.sf2 is git-ignored), verified against sha256 and converted by resample_sf2.py. Licence text: THIRD_PARTY_NOTICES.md section 10.",
+  "id": "generaluser-gs",
+  "name": "GeneralUser GS",
+  "version": "2.0.3",
+  "commit": "684543d5e5efaef08d02be50dcda8d552478fa60",
+  "source_url": "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/GeneralUser-GS.sf2",
+  "source_page": "https://github.com/mrbumpy409/GeneralUser-GS",
+  "license_url": "https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/684543d5e5efaef08d02be50dcda8d552478fa60/documentation/LICENSE.txt",
+  "license": "GeneralUser GS License v2.0 (use and redistribution in software projects allowed; sample provenance caveat accepted by the founder on 2026-10-30)",
+  "size": 32319396,
+  "sha256": "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe",
+  "converted_name": "GeneralUser-GS.48.sf2"
+}

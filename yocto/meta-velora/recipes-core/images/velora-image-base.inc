@@ -36,6 +36,9 @@ IMAGE_INSTALL = " \
     velora-uboot-ab-script \
 "
 
+# Factory General MIDI bank (tools/gm): installed only when VELORA_GM_BUNDLE_DIR names a bundle built by tools/gm/build_gm_bundle.py (the bank is never in git).
+IMAGE_INSTALL:append = "${@' velora-gm-bank' if d.getVar('VELORA_GM_BUNDLE_DIR') else ''}"
+
 # The audio stack and tools in these packages are NOT allowed in the image (Story 1.4 AC, NFR27):
 # the flac/metaflac CLIs, libflac/libflac++ and libsndfile. A hard exclude makes the build fail if anything pulls them in.
 PACKAGE_EXCLUDE = "flac metaflac libflac libflac++ libsndfile1 libsndfile1-bin"

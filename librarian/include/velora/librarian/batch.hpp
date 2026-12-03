@@ -38,6 +38,11 @@ struct BatchOptions {
   std::string root;
   std::string base_dir;             // as ImportOptions::base_dir (default: each SFZ's own directory)
   std::string category;
+  // Factory-bank builds (tools/gm): publish under a fixed library id, with catalog.meta (needs `category`, the default) and per-instrument names/categories.
+  std::string library_id;
+  std::string library_name;
+  bool write_catalog_meta = false;
+  std::vector<ImportOptions::InstrumentMeta> instrument_meta;
   FaultInjection fault;
   // Story 5.8: as ImportOptions (0 = the default). A file that ends with Status::kDriveRemoved stops the batch: the files after it are not attempted
   // (the drive is gone); it is reported as `failed` with the detail "drive removed".

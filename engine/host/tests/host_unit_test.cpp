@@ -115,6 +115,21 @@ static void test_ingest_and_driver() {
     CHECK(cing.counters().controllers == 1 && cing.counters().ignored == 0 && cing.counters().notes == 0 && cing.counters().params == 0);
   }
   CHECK(ing.last_stamp_ns() == t0);
+  {  // Program Change + Bank Select (MIDI 1.0 and 2.0) go to their own queue when one is attached; the bank controllers still pass as controllers.
+    auto pq = std::make_unique<HostEventQueue>();
+    auto pcq = std::make_unique<ProgramChangeQueue>();
+    MidiIngest ping(*pq);
+    ping.set_program_change_queue(pcq.get());
+    const std::uint32_t seq[] = {0x20B0'0001u, 0x20B0'2005u, 0x20C0'1400u,  // ch0: CC0=1, CC32=5, PC 20
+                                 0x20C9'0700u,                              // ch9: PC 7, no bank
+                                 0x40C2'0001u, 0x1500'0203u};               // MIDI 2.0 ch2: PC 21, bank-valid, MSB 2 LSB 3
+    ping.on_ump(seq, 6, t0);
+    CHECK(ping.counters().program_changes == 3 && ping.counters().ignored == 0 && ping.counters().controllers == 2);
+    ProgramChangeEvent e;
+    CHECK(pcq->pop(e) && e.channel == 0 && e.program == 20 && e.bank_valid && e.bank == ((1 << 7) | 5));
+    CHECK(pcq->pop(e) && e.channel == 9 && e.program == 7 && !e.bank_valid);
+    CHECK(pcq->pop(e) && e.channel == 2 && e.program == 21 && e.bank_valid && e.bank == ((2 << 7) | 3));
+  }
 
   auto br = std::make_unique<core::BlockRenderer>();
   RenderDriver drv(*br, *q);

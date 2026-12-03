@@ -4,6 +4,7 @@
 #include <cstdio>
 
 #include "live_set_detail.hpp"
+#include "velora/core/engine.hpp"
 
 #include <algorithm>
 #include <array>
@@ -669,6 +670,15 @@ bool EditSession::tick() {
   } else {
     sync_live_values();
   }
+  if (pc_queue_ && pc_queue_->size() > 0) {
+    std::string why;
+    if (!busy_reason(why)) {
+      std::vector<ProgramChangeEvent> evs;
+      ProgramChangeEvent ev;
+      while (pc_queue_->pop(ev)) evs.push_back(ev);
+      apply_program_changes(evs);
+    }
+  }
   const bool changed = edit_seq_ != reported_seq_;
   reported_seq_ = edit_seq_;
   return changed;
@@ -782,6 +792,75 @@ bool EditSession::run(const ws::v1::ClientMessage& msg, ws::v1::ServerMessage& r
   }
   push = edit_seq_ != seq_before;
   return ok;
+}
+
+// Program Change (+ Bank Select) -> timbre edit. See edit_session.hpp.
+bool EditSession::apply_program_changes(const std::vector<ProgramChangeEvent>& events) {
+  Doc* d = current_doc();
+  if (events.empty() || !d || !scenes_.owns_current() || !opt_.reload_current || !pc_resolver_) return false;
+  std::string why;
+  if (busy_reason(why)) return false;
+  std::map<std::uint8_t, ProgramChangeEvent> last;  // the newest per channel
+  for (const ProgramChangeEvent& e : events) last[e.channel] = e;
+  sync_live_values();
+  const lsp::LiveSet before = d->working;
+  bool changed = false;
+  for (const auto& kv : last) {
+    const ProgramChangeEvent& e = kv.second;
+    if (static_cast<int>(e.channel) >= d->working.parts_size()) continue;
+    std::vector<std::string> keys;
+    const std::string prog = std::to_string(e.program);
+    if (e.channel == 9 && (!e.bank_valid || e.bank == 0 || e.bank == 128)) {
+      keys = {"128:" + prog, "128:0"};
+    } else if (e.bank != 0) {
+      keys = {std::to_string(e.bank) + ":" + prog, "0:" + prog};
+    } else {
+      keys = {"0:" + prog};
+    }
+    lsp::Part* pt = d->working.mutable_parts(e.channel);
+    std::vector<std::string> libs;
+    auto add_lib = [&](const std::string& l) {
+      if (!l.empty() && l != kBuiltinLibraryId && std::find(libs.begin(), libs.end(), l) == libs.end()) libs.push_back(l);
+    };
+    if (pt->has_timbre()) add_lib(pt->timbre().library_id());
+    add_lib(kGmLibraryId);
+    for (const lsp::Part& other : d->working.parts())
+      if (other.has_timbre()) add_lib(other.timbre().library_id());
+    bool done = false;
+    for (const std::string& lib : libs) {
+      for (const std::string& key : keys) {
+        if (!pc_resolver_->resolve(lib, key).ok()) continue;
+        if (pt->has_timbre() && pt->timbre().library_id() == lib && pt->timbre().instrument_key() == key &&
+            pt->engine().engine_type_id() == static_cast<std::uint32_t>(core::EngineTypeId::kSample)) {
+          done = true;  // already sounding
+          break;
+        }
+        pt->mutable_timbre()->set_library_id(lib);
+        pt->mutable_timbre()->set_instrument_key(key);
+        pt->mutable_engine()->set_engine_type_id(static_cast<std::uint32_t>(core::EngineTypeId::kSample));
+        changed = done = true;
+        break;
+      }
+      if (done) break;
+    }
+  }
+  if (!changed) return false;
+  if (!liveset::validate(d->working, opt_.part_count).ok()) {
+    d->working = before;
+    return false;
+  }
+  touch(*d);
+  reload_active_ = true;
+  pending_scene_ = current_scene();
+  const SwitchOutcome o = opt_.reload_current();
+  reload_token_ = o.token;
+  if (o.result != SwitchOutcome::Result::kAccepted) {
+    reload_active_ = false;
+    d->working = before;
+    touch(*d);
+    return false;
+  }
+  return true;
 }
 
 bool EditSession::busy_reason(std::string& reason) const {

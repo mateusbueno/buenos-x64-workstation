@@ -153,6 +153,10 @@ BatchResult import_batch(const BatchOptions& opt) {
     o.root = opt.root;
     o.base_dir = opt.base_dir;
     o.category = opt.category;
+    o.library_id = opt.library_id;
+    o.library_name = opt.library_name;
+    o.write_catalog_meta = opt.write_catalog_meta;
+    o.instrument_meta = opt.instrument_meta;
     o.fault = opt.fault;
     o.checkpoint_timbres = opt.checkpoint_timbres;
     o.checkpoint_bytes = opt.checkpoint_bytes;

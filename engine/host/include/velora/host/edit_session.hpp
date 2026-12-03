@@ -52,6 +52,8 @@
 #include "live_set.pb.h"
 #include "velora/host/control_plane.hpp"
 #include "velora/host/edit_port.hpp"
+#include "velora/host/library_resolver.hpp"
+#include "velora/host/midi_ingest.hpp"
 #include "velora/host/live_set_loader.hpp"
 #include "velora/host/live_set_store.hpp"
 #include "velora/host/live_set_switcher.hpp"
@@ -131,6 +133,16 @@ class EditSession final : public EditHandler, public LiveSetEditPort {
   // tracked like any other. False when no Live Set sounds.
   bool apply_external_edit(const std::function<void(::velora::liveset::v1::LiveSet&)>& f);
 
+  // MIDI Program Change + Bank Select: the queue the MIDI ingest fills and the resolver that checks a (library, "<bank>:<program>") exists before it is
+  // adopted. tick() applies the newest Program Change per channel (channel N = part N) as a timbre edit, by the same seamless rebuild as SetPartTimbre; while a
+  // load is in progress the events wait in the queue. Channel 10 (index 9) asks for the GM drum kit "128:<program>" first. Both pointers outlive the session.
+  void set_program_change_queue(ProgramChangeQueue* q, const LibraryResolver* resolver) {
+    pc_queue_ = q;
+    pc_resolver_ = resolver;
+  }
+  // Applies one batch (the newest event per channel) to the current document. True when a rebuild was started. Control thread.
+  bool apply_program_changes(const std::vector<ProgramChangeEvent>& events);
+
   // ---- observation (tests, State) ----------------------------------------------------------------------------------------------------
   const std::string& current_id() const { return current_id_; }
   bool is_dirty(const std::string& id) const;
@@ -203,6 +215,8 @@ class EditSession final : public EditHandler, public LiveSetEditPort {
   bool reload_active_ = false;   // a timbre edit asked for a rebuild that has not been published yet
   bool restoring_ = false;       // the rebuilt generation is published; the scene and the live values are being put back
   int pending_scene_ = -1;       // the scene to recall again after a rebuild
+  ProgramChangeQueue* pc_queue_ = nullptr;
+  const LibraryResolver* pc_resolver_ = nullptr;
 };
 
 }  // namespace velora::host

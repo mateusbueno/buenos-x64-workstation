@@ -141,6 +141,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr,
                  "usage: %s import <file.sfz|file.sf2|dir>... --root DIR [--base DIR] [--category NAME] [--report FILE|-]\n"
                  "          [--checkpoint-timbres N] [--checkpoint-bytes N]\n"
+                 "          [--library-id UUID] [--library-name NAME] [--catalog-meta [--instrument-meta FILE.tsv]]\n"
                  "       %s suggest-category [--table FILE] <name>...\n"
                  "       %s install-protected <pack dir> --root DIR [--bundle FILE] [--wrapped-key FILE] [--library-id UUID] [--trust-list FILE]\n",
                  argv[0], argv[0], argv[0]);
@@ -193,8 +194,32 @@ int main(int argc, char** argv) {
   for (; i < argc && std::strncmp(argv[i], "--", 2) != 0; ++i) opt.inputs.push_back(argv[i]);
   for (; i < argc; ++i) {
     const std::string a = argv[i];
+    if (a == "--catalog-meta") {  // flag without a value
+      opt.write_catalog_meta = true;
+      continue;
+    }
     if (i + 1 >= argc) return usage();
     if (a == "--root") opt.root = argv[++i];
+    else if (a == "--library-id") opt.library_id = argv[++i];
+    else if (a == "--library-name") opt.library_name = argv[++i];
+    else if (a == "--instrument-meta") {  // TSV file: key TAB display name TAB category key (name / category may be empty)
+      std::ifstream in(argv[++i]);
+      if (!in) {
+        std::fprintf(stderr, "librarian: cannot read %s\n", argv[i]);
+        return 2;
+      }
+      std::string line;
+      while (std::getline(in, line)) {
+        if (line.empty()) continue;
+        ImportOptions::InstrumentMeta m;
+        const std::size_t t1 = line.find('\t');
+        const std::size_t t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+        m.key = line.substr(0, t1);
+        if (t1 != std::string::npos) m.name = line.substr(t1 + 1, t2 == std::string::npos ? std::string::npos : t2 - t1 - 1);
+        if (t2 != std::string::npos) m.category = line.substr(t2 + 1);
+        opt.instrument_meta.push_back(std::move(m));
+      }
+    }
     else if (a == "--base") opt.base_dir = argv[++i];
     else if (a == "--category") opt.category = argv[++i];
     else if (a == "--report") report_path = argv[++i];

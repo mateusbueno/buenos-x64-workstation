@@ -43,6 +43,8 @@ inline constexpr const char* kWrappedKeyFileName = "wrapped-key.bin";  // beside
 
 // Story 12.9 & Story 14.11: Built-in engine timbres identity
 inline constexpr const char* kBuiltinLibraryId = "00000000-0000-0000-0000-000000000001";
+// Factory General MIDI library (tools/gm): instrument keys "<bank>:<program>" ("0:0".."0:127", drums "128:0"). Program Change resolves here.
+inline constexpr const char* kGmLibraryId = "00000000-0000-0000-0000-000000000002";
 inline constexpr const char* kInitFmInstrumentKey = "init-fm";
 inline constexpr const char* kInitVaInstrumentKey = "init-va";
 inline constexpr const char* kInitTineInstrumentKey = "init-tine";
