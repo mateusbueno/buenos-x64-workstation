@@ -1,0 +1,3 @@
+segment=seg-0001 rc=0 seconds=21000 stopped_on_threshold=0
+segment=seg-0002 rc=0 seconds=23990 stopped_on_threshold=0
+finished=1 traces=0

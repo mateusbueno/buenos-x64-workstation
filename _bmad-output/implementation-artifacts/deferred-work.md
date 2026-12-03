@@ -24,3 +24,7 @@
 - `--tier pro|v1` must not exist in production builds: gate it as dev-only (like the dev key options) in the board's `main`, which reads the strap through its `TierSource`.
 - Recalibrate on the board, per tier: the organ (voice capacity, generator cost for 16 parts), FM and VA voice capacities, the arbiter budget, the FX budget (Pro is about 1.75x v1: 2240 vs 1280 units), the head budgets and the floors. All Pro values are 2x placeholders.
 - Pro bank A/B, the 16-part UI part strip, the board strap / OTP reader, the sequencer module (see the spec).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-1-preempt-rt-latency-spike-orange-pi-5-plus.md`
+  summary: Capture real `rtla timerlat` and `cyclictest` output (including one threshold-stopped trace) from the board in a `DURATION=300` trial and add it as analyzer fixtures before the 12 h run.
+  evidence: All analyzer inputs are synthetic; the timerlat parser and exit-code assumptions were written from the 6.18 source (medium, needs the board).

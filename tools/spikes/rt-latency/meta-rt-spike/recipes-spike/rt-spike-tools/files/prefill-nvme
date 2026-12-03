@@ -1,0 +1,70 @@
+#!/bin/sh
+# Story 1.1 spike: MANUAL, DESTRUCTIVE. Writes the whole NVMe device once so that the later read load reads real flash
+# instead of unwritten blocks. Nothing runs this automatically.
+#
+#   prefill-nvme /dev/nvme0n1
+#
+# It refuses a device that has partitions, a filesystem or any other signature, or a mount, and asks for the device
+# serial number to be typed back. PREFILL_SYSFS / PREFILL_PROC replace /sys and /proc (tests only; so does PREFILL_LOCK).
+set -u
+SYSFS=${PREFILL_SYSFS:-/sys}
+PROCFS=${PREFILL_PROC:-/proc}
+LOCK=${PREFILL_LOCK:-/run/rt-spike.lock} # held by rt-run
+
+refuse() { echo "prefill-nvme: REFUSED: $1. Nothing was written." >&2; exit 1; }
+
+[ "$#" -eq 1 ] || { echo "usage: prefill-nvme /dev/nvmeXnY   (DESTROYS all data on the device)" >&2; exit 2; }
+dev=$1
+name=${dev#/dev/}
+case "$dev" in /dev/nvme[0-9]*n[0-9]*) ;; *) refuse "'$dev' is not an NVMe namespace path like /dev/nvme0n1" ;; esac
+case "$name" in */* | *p[0-9]*) refuse "'$dev' is not a whole NVMe device" ;; esac
+case "${name#nvme}" in *[!0-9n]*) refuse "'$dev' is not an NVMe namespace path like /dev/nvme0n1" ;; esac
+
+no_run() { [ ! -e "$LOCK" ] || refuse "$LOCK exists: rt-run is active (after a crash, reboot or rmdir it)"; }
+no_run
+
+for t in lsblk blkid findmnt fio; do
+    command -v "$t" >/dev/null 2>&1 || refuse "required tool $t is missing"
+done
+
+# every check below refuses when the tool itself fails: "cannot tell" is never "safe to write"
+type=$(lsblk -dnro TYPE "$dev") || refuse "lsblk cannot inspect $dev"
+[ "$type" = disk ] || refuse "$dev is not a disk (type '$type')"
+
+tree=$(lsblk -nro NAME "$dev") || refuse "lsblk cannot list $dev"
+[ "$tree" = "$name" ] || refuse "$dev has partitions or other devices on top of it: $(echo "$tree" | tr '\n' ' ')"
+for p in "$SYSFS/class/block/$name/$name"p*; do
+    [ -e "$p" ] && refuse "$dev has partitions (${p##*/})"
+done
+for h in "$SYSFS/class/block/$name/holders/"*; do
+    [ -e "$h" ] && refuse "$dev is in use by ${h##*/}"
+done
+
+mounts=$(findmnt -rn -o TARGET -S "$dev")
+rc=$?
+[ -n "$mounts" ] && refuse "$dev is mounted on $(echo "$mounts" | tr '\n' ' ')"
+[ "$rc" -le 1 ] || refuse "findmnt failed (exit $rc)"
+grep -q "^$dev[ p]" "$PROCFS/mounts" 2>/dev/null && refuse "$dev is mounted ($PROCFS/mounts)"
+grep -q "^$dev[[:space:]p]" "$PROCFS/swaps" 2>/dev/null && refuse "$dev is in use as swap"
+
+# blkid -p: 2 = no filesystem, partition table, RAID or other signature found; anything else is a reason to stop
+sig=$(blkid -p -o export "$dev" 2>&1)
+rc=$?
+[ "$rc" -eq 2 ] || refuse "$dev has a filesystem or partition table, or cannot be probed (blkid exit $rc: $(echo "$sig" | tr '\n' ' '))"
+
+serial=$(sed 's/^ *//; s/ *$//' "$SYSFS/class/block/$name/device/serial" 2>/dev/null)
+[ -n "$serial" ] || refuse "cannot read the serial number of $dev"
+model=$(sed 's/ *$//' "$SYSFS/class/block/$name/device/model" 2>/dev/null)
+
+[ -t 0 ] || refuse "the serial number must be typed at a terminal"
+echo "ALL DATA on $dev will be destroyed."
+echo "  model:  $model"
+echo "  serial: $serial"
+echo "  size:   $(lsblk -dnro SIZE "$dev")"
+printf 'Type the serial number to confirm: '
+read -r typed || refuse "no confirmation read"
+[ "$typed" = "$serial" ] || refuse "typed serial '$typed' does not match"
+no_run
+
+echo "Writing $dev once..."
+exec fio --name=prefill --filename="$dev" --rw=write --bs=1M --direct=1 --ioengine=libaio --iodepth=16 --refill_buffers --size=100%

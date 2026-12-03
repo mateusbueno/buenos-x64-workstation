@@ -1,0 +1,4 @@
+state=done period_ns=1333333 busy_target_pct=70
+cpu=5 periods=34500000 overruns=0 busy_pct=69.41 elapsed_s=46000.0
+cpu=6 periods=34500000 overruns=0 busy_pct=69.41 elapsed_s=46000.0
+cpu=7 periods=34500000 overruns=0 busy_pct=69.41 elapsed_s=46000.0

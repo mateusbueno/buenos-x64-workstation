@@ -1,0 +1,3 @@
+name=dsp-load died=0 exit=0
+name=fio died=0 exit=128
+name=stress-ng died=0 exit=0

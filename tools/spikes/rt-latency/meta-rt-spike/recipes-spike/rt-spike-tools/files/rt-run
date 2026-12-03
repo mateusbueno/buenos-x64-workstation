@@ -1,0 +1,242 @@
+#!/bin/sh
+# Story 1.1 spike: preflight, start the load, measure with cyclictest and rtla timerlat for >= 12 h, keep everything on the SD card.
+# The NVMe is only ever READ here. Prefilling it is a separate manual step (prefill-nvme) that this script never runs.
+#
+#   systemd-run --unit=rt-run rt-run          full run (survives logout); follow with: journalctl -fu rt-run
+#   DURATION=300 rt-run                       short trial; the analyzer reports it as INVALID (shorter than 12 h)
+#
+# Environment: DURATION (s, default 45000 = 12.5 h), NVME_DEV, FIO_RATE (default 500m, 0 = unlimited), WARMUP (s),
+#              MAX_TRACES (outlier traces kept, default 50), RESULTS_ROOT.
+# RTRUN_ROOT prefixes /sys, /proc and /run (tests only; process states are always read from the real system).
+set -u
+ROOT=${RTRUN_ROOT:-}
+
+DURATION=${DURATION:-45000}
+NVME_DEV=${NVME_DEV:-/dev/nvme0n1}
+FIO_RATE=${FIO_RATE:-500m}
+WARMUP=${WARMUP:-30}
+MAX_TRACES=${MAX_TRACES:-50}
+RESULTS_ROOT=${RESULTS_ROOT:-/var/lib/rt-spike/results}
+INTERVAL_US=1333
+THRESHOLD_US=50
+RT_LIST=5-7
+HK_LIST=0-4
+export NVME_DEV
+
+case "$DURATION$WARMUP$MAX_TRACES" in *[!0-9]*) echo "rt-run: DURATION, WARMUP and MAX_TRACES must be whole numbers" >&2; exit 2 ;; esac
+
+rt-preflight || exit 1
+
+LOCK=$ROOT/run/rt-spike.lock
+if ! mkdir "$LOCK" 2>/dev/null; then
+    echo "rt-run: $LOCK exists: another run is active (or a stale lock after a crash: rmdir $LOCK)" >&2
+    exit 1
+fi
+
+R=$RESULTS_ROOT/$(date -u +%Y%m%dT%H%M%SZ)
+T=$R/timerlat
+SCRATCH=$ROOT/run/rt-spike
+mkdir -p "$T" "$SCRATCH" || { rmdir "$LOCK"; exit 1; }
+echo "rt-run: results in $R"
+
+uptime_s() { cut -d. -f1 "$ROOT/proc/uptime"; }
+alive() {
+    [ -n "$1" ] || return 1
+    if [ -d /proc/self ]; then
+        [ -r "/proc/$1/stat" ] && ! grep -q ') Z ' "/proc/$1/stat" 2>/dev/null
+    else # a test host without /proc
+        case $(ps -o stat= -p "$1" 2>/dev/null) in '' | Z*) return 1 ;; esac
+    fi
+}
+meta() { echo "$1=$2" >> "$R/meta.env"; }
+
+DSP_PID= FIO_PID= STRESS_PID= CT_PID= TL_PID=
+aborted=0
+
+abort() {
+    aborted=1
+    echo "rt-run: interrupted, stopping" >&2
+}
+trap abort INT TERM HUP
+
+cleanup() {
+    for p in $CT_PID $FIO_PID $DSP_PID $STRESS_PID; do alive "$p" && kill -INT "$p" 2>/dev/null; done
+    touch "$SCRATCH/stop-timerlat"
+    killall -INT rtla 2>/dev/null
+    rmdir "$LOCK" 2>/dev/null
+}
+trap cleanup EXIT
+rm -f "$SCRATCH/stop-timerlat"
+
+# --- record the system under test -------------------------------------------------------------------
+meta format_version 1
+meta started_utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+meta kernel "$(uname -r)"
+meta realtime "$(cat "$ROOT"/sys/kernel/realtime)"
+meta isolated "$(cat "$ROOT"/sys/devices/system/cpu/isolated)"
+meta nohz_full "$(cat "$ROOT"/sys/devices/system/cpu/nohz_full)"
+meta cmdline "$(cat "$ROOT"/proc/cmdline)"
+meta governors "$(cat "$ROOT"/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor | sort -u | tr '\n' ' ' | sed 's/ $//')"
+meta board "$(tr -d '\0' < "$ROOT"/proc/device-tree/model 2>/dev/null)"
+# Which loader started this kernel decides the boot firmware (DDR init, TF-A BL31) under test. U-Boot may or may not say so here;
+# the serial console log of the boot is the authoritative record.
+meta uboot_version "$(tr -d '\0' < "$ROOT"/proc/device-tree/chosen/u-boot,version 2>/dev/null)"
+meta duration_requested_s "$DURATION"
+meta interval_us "$INTERVAL_US"
+meta trace_threshold_us "$THRESHOLD_US"
+meta fio_rate "$FIO_RATE"
+dev=${NVME_DEV##*/}
+sectors=$(cat "$ROOT/sys/class/block/$dev/size")
+meta nvme_dev "$NVME_DEV"
+meta nvme_model "$(sed 's/ *$//' "$ROOT/sys/class/block/$dev/device/model" 2>/dev/null)"
+meta nvme_bytes "$((sectors * 512))"
+# Reads of never-written (trimmed) flash return zeros without touching NAND. Sample 16 blocks and record how many hold data.
+nonzero=0 i=0
+while [ "$i" -lt 16 ]; do
+    skip=$((sectors / 128 * i / 16))   # in 64 KiB blocks
+    n=$(dd if="$NVME_DEV" bs=65536 skip="$skip" count=1 2>/dev/null | tr -d '\0' | wc -c)
+    [ "$n" -gt 0 ] && nonzero=$((nonzero + 1))
+    i=$((i + 1))
+done
+meta nvme_sample_nonzero "$nonzero/16"
+if [ "$nonzero" -lt 16 ]; then
+    echo "rt-run: WARNING: only $nonzero of 16 sampled NVMe blocks hold data; reads of unwritten flash are not representative (see prefill-nvme)" >&2
+fi
+cp "$ROOT"/proc/config.gz "$R/kernel-config.gz" 2>/dev/null
+cat "$ROOT"/proc/interrupts > "$R/interrupts-start.txt"
+dmesg > "$R/dmesg-start.txt"
+
+# --- load ----------------------------------------------------------------------------------------------
+LOAD_S=$((DURATION + WARMUP + 900))   # the loads outlive the measurement and are stopped by this script
+
+dsp-load -c "$RT_LIST" -p 1333333 -b 70 -P 70 -i 60 -s "$R/dsp-load.txt" > "$R/dsp-load.log" 2>&1 &
+DSP_PID=$!
+
+rate_arg=
+[ "$FIO_RATE" != 0 ] && rate_arg="--rate=$FIO_RATE"
+# shellcheck disable=SC2086
+taskset -c "$HK_LIST" fio --name=stream --filename="$NVME_DEV" --readonly --rw=randread --bs=64k --direct=1 \
+    --ioengine=libaio --iodepth=8 --numjobs=1 --norandommap --randrepeat=0 --time_based --runtime="$LOAD_S" $rate_arg \
+    --output-format=json --output="$R/fio.json" > "$R/fio.log" 2>&1 &
+FIO_PID=$!
+
+taskset -c "$HK_LIST" stress-ng --cpu 5 --vm 2 --vm-bytes 2G --io 2 --hdd 1 --hdd-bytes 256M --temp-path "$SCRATCH" \
+    --timeout "${LOAD_S}s" --metrics-brief > "$R/stress-ng.log" 2>&1 &
+STRESS_PID=$!
+
+echo "rt-run: load started, warming up ${WARMUP} s"
+sleep "$WARMUP"
+
+died=
+check_loads() {
+    alive "$DSP_PID" || died="$died dsp-load"
+    alive "$FIO_PID" || died="$died fio"
+    alive "$STRESS_PID" || died="$died stress-ng"
+}
+check_loads
+
+# --- measurement ---------------------------------------------------------------------------------------
+timerlat_loop() {
+    # rtla stops when a latency crosses the threshold (that is how the trace is captured); restart it until the time is up.
+    end=$(($(uptime_s) + DURATION))
+    seg=0 traces=0
+    while [ ! -e "$SCRATCH/stop-timerlat" ]; do
+        start=$(uptime_s)
+        rem=$((end - start))
+        [ "$rem" -ge 5 ] || break
+        seg=$((seg + 1))
+        name=seg-$(printf %04d "$seg")
+        set -- timerlat hist --cpus="$RT_LIST" --house-keeping="$HK_LIST" --period="$INTERVAL_US" --kernel-threads \
+            --priority=f:95 --bucket-size=1 --entries=2000 --duration="${rem}s"
+        if [ "$traces" -lt "$MAX_TRACES" ]; then
+            set -- "$@" --auto="$THRESHOLD_US" --trace="$T/$name.trace.txt"
+        fi
+        rtla "$@" > "$T/$name.txt" 2> "$T/$name.err"
+        rc=$?
+        ran=$(($(uptime_s) - start))
+        # rtla (6.18) exits 0 at the end of the duration, 2 when the stop threshold was hit, 1 on an error
+        stopped=0
+        if [ "$rc" -eq 2 ]; then
+            stopped=1
+            traces=$((traces + 1))
+            gzip -f "$T/$name.trace.txt" || echo "error=no trace saved for segment $name" >> "$T/segments.txt"
+        fi
+        echo "segment=$name rc=$rc seconds=$ran stopped_on_threshold=$stopped" >> "$T/segments.txt"
+        [ -e "$SCRATCH/stop-timerlat" ] && break
+        # anything but a threshold stop or a full-length segment means rtla itself failed
+        if [ "$stopped" -eq 0 ] && { [ "$rc" -ne 0 ] || [ "$ran" -lt $((rem - 5)) ]; }; then
+            echo "error=rtla ended after $ran of $rem s without hitting the threshold (segment $name, rc $rc)" >> "$T/segments.txt"
+            return 1
+        fi
+    done
+    echo "finished=1 traces=$traces" >> "$T/segments.txt"
+}
+
+ct_start=$(uptime_s)
+if [ -z "$died" ] && [ "$aborted" -eq 0 ]; then
+    cyclictest --mlockall --quiet --policy=fifo --priority=98 --threads=3 --affinity="$RT_LIST" --mainaffinity="$HK_LIST" \
+        --interval="$INTERVAL_US" --distance=0 --duration="$DURATION" --histogram=2000 > "$R/cyclictest.txt" 2> "$R/cyclictest.err" &
+    CT_PID=$!
+    timerlat_loop &
+    TL_PID=$!
+fi
+
+next_log=0
+echo "uptime_s,temps_mC,freq_cpu5_7_kHz,nvme_sectors_read" > "$R/monitor.csv"
+while alive "$CT_PID" && [ -z "$died" ] && [ "$aborted" -eq 0 ]; do
+    now=$(uptime_s)
+    if [ "$now" -ge "$next_log" ]; then
+        temps=$(cat "$ROOT"/sys/class/thermal/thermal_zone*/temp 2>/dev/null | tr '\n' ' ')
+        freqs=$(cat "$ROOT"/sys/devices/system/cpu/cpu[567]/cpufreq/scaling_cur_freq 2>/dev/null | tr '\n' ' ')
+        read_sectors=$(awk '{ print $3 }' "$ROOT/sys/class/block/$dev/stat")
+        echo "$now,$temps,$freqs,$read_sectors" >> "$R/monitor.csv"
+        next_log=$((now + 60))
+    fi
+    sleep 5 &
+    wait $!
+    check_loads
+    # the timerlat loop writes finished=1 as its last act: gone without it, it died (with or without an error= line)
+    if [ -n "$TL_PID" ] && ! alive "$TL_PID" && ! grep -q '^finished=1' "$T/segments.txt" 2>/dev/null; then
+        died="$died rtla-timerlat"
+    fi
+done
+# the monitor also ends when cyclictest does: long before the duration is up, that is a death
+if [ -n "$CT_PID" ] && [ -z "$died" ] && [ "$aborted" -eq 0 ] && [ $(($(uptime_s) - ct_start)) -lt $((DURATION - 5)) ]; then
+    died=" cyclictest"
+fi
+
+# --- stop ------------------------------------------------------------------------------------------------
+if [ -n "$died" ] || [ "$aborted" -ne 0 ]; then
+    [ -n "$died" ] && echo "rt-run: load or measurement died:$died; stopping early, this run is INVALID" >&2
+    touch "$SCRATCH/stop-timerlat"
+    alive "$CT_PID" && kill -INT "$CT_PID"
+    killall -INT rtla 2>/dev/null
+fi
+ct_rc=none
+if [ -n "$CT_PID" ]; then wait "$CT_PID"; ct_rc=$?; fi
+meta cyclictest_seconds $(($(uptime_s) - ct_start))
+meta cyclictest_rc "$ct_rc"
+if [ -n "$TL_PID" ]; then wait "$TL_PID"; fi
+
+# a load that stopped before the measurement ended invalidates the run: check before stopping them
+if [ -z "$died" ]; then check_loads; fi
+: > "$R/loads.txt"
+for entry in "dsp-load:$DSP_PID" "fio:$FIO_PID" "stress-ng:$STRESS_PID"; do
+    name=${entry%%:*} pid=${entry#*:}
+    case " $died " in *" $name "*) d=1 ;; *) d=0 ;; esac
+    alive "$pid" && kill -INT "$pid"
+    wait "$pid"
+    echo "name=$name died=$d exit=$?" >> "$R/loads.txt"
+done
+
+meta died "${died# }"
+cat "$ROOT"/proc/interrupts > "$R/interrupts-end.txt"
+dmesg > "$R/dmesg-end.txt"
+meta realtime_end "$(cat "$ROOT"/sys/kernel/realtime)"
+meta governors_end "$(cat "$ROOT"/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor | sort -u | tr '\n' ' ' | sed 's/ $//')"
+meta aborted "$aborted"
+meta finished_utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+sync
+
+echo "rt-run: done. Copy $R to the Mac and run: python3 tools/spikes/rt-latency/analyze.py <dir>"
+[ -z "$died" ] && [ "$aborted" -eq 0 ] && [ "$ct_rc" = 0 ]

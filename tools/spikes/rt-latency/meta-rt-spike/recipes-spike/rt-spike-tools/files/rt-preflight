@@ -1,0 +1,69 @@
+#!/bin/sh
+# Story 1.1 spike: refuse to measure on a system that is not the configured RT system. Prints every failed check.
+# PREFLIGHT_ROOT prefixes /sys and /proc and PREFLIGHT_ANY_NODE=1 accepts a plain file as NVMe node (tests only).
+ROOT=${PREFLIGHT_ROOT:-}
+NVME_DEV=${NVME_DEV:-/dev/nvme0n1}
+RT_CPUS=${RT_CPUS:-"5 6 7"}
+RT_LIST=${RT_LIST:-5-7}
+failed=0
+
+fail() { echo "preflight FAILED [$1]: $2" >&2; failed=1; }
+ok() { echo "preflight ok [$1]: $2"; }
+read_file() { cat "$ROOT$1" 2>/dev/null; }
+
+v=$(read_file /sys/kernel/realtime)
+if [ "$v" = 1 ]; then ok realtime "/sys/kernel/realtime = 1"
+else fail realtime "/sys/kernel/realtime is '${v:-missing}', not 1: this is not a PREEMPT_RT kernel"; fi
+
+for f in isolated nohz_full; do
+    v=$(read_file /sys/devices/system/cpu/$f)
+    if [ "$v" = "$RT_LIST" ]; then ok "$f" "cores $v"
+    else fail "$f" "cores not isolated: /sys/devices/system/cpu/$f is '${v:-empty}', expected $RT_LIST"; fi
+done
+
+cmdline=$(read_file /proc/cmdline)
+case " $cmdline " in
+    *" rcu_nocbs=$RT_LIST "*) ok rcu_nocbs "rcu_nocbs=$RT_LIST on the command line" ;;
+    *) fail rcu_nocbs "rcu_nocbs=$RT_LIST is not on the kernel command line" ;;
+esac
+
+# every cpufreq policy, not only the isolated cores: the load profile is measured with DVFS fixed
+for c in $RT_CPUS; do
+    if [ ! -r "$ROOT/sys/devices/system/cpu/cpu$c/cpufreq/scaling_governor" ]; then
+        fail governor "cpu$c has no cpufreq governor to check (cpufreq missing or core offline)"
+    fi
+done
+for g in "$ROOT"/sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+    [ -r "$g" ] || continue
+    v=$(cat "$g")
+    cpu=${g%/cpufreq/scaling_governor}; cpu=${cpu##*/}
+    if [ "$v" = performance ]; then ok governor "$cpu performance"
+    else fail governor "$cpu governor is '$v', not performance"; fi
+done
+
+# Cortex-A76 has CPU part 0xd0b
+for c in $RT_CPUS; do
+    part=$(awk -v want="$c" '$1 == "processor" { p = $3 } $1 == "CPU" && $2 == "part" && p == want { print $4 }' "$ROOT/proc/cpuinfo" 2>/dev/null)
+    if [ "$part" = 0xd0b ]; then ok core-type "cpu$c is a Cortex-A76"
+    else fail core-type "cpu$c is not a Cortex-A76 (CPU part '${part:-unknown}')"; fi
+done
+
+if [ -b "$NVME_DEV" ] || { [ "${PREFLIGHT_ANY_NODE:-0}" = 1 ] && [ -e "$NVME_DEV" ]; }; then ok nvme "$NVME_DEV present"
+else fail nvme "no NVMe block device at $NVME_DEV"; fi
+
+for t in cyclictest rtla fio stress-ng dsp-load taskset; do
+    if command -v "$t" >/dev/null 2>&1; then ok tool "$t"
+    else fail tool "$t is not installed"; fi
+done
+
+tracers=$(read_file /sys/kernel/tracing/available_tracers)
+case " $tracers " in
+    *" timerlat "*) ok timerlat "timerlat tracer available" ;;
+    *) fail timerlat "the timerlat tracer is not available in /sys/kernel/tracing/available_tracers" ;;
+esac
+
+if [ "$failed" -ne 0 ]; then
+    echo "preflight: refusing to run" >&2
+    exit 1
+fi
+echo "preflight: all checks passed"

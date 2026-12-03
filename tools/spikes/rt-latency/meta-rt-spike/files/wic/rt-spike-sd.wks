@@ -1,0 +1,16 @@
+# Story 1.1 spike SD card: meta-rockchip's wic/rockchip.wks (same offsets, RK3588 boot ROM contract) with one change.
+# The Orange Pi 5 Plus on hand boots its vendor U-Boot 2017.09 from SPI flash, which probably reads this card's root partition:
+# the ext4 features added after that U-Boot (64bit, metadata_csum, metadata_csum_seed, orphan_file) are turned off.
+# The root partition keeps the legacy-bootable GPT attribute (--active), which U-Boot's distro boot looks for.
+
+part loader1   --offset 64s    --fixed-size 3552K --fstype=none --part-name loader1   --source rawcopy --sourceparams="file=${SPL_BINARY}"
+part v_storage --offset 7168s  --fixed-size 256K  --fstype=none --part-name v_storage
+part reserved  --offset 7680s  --fixed-size 192K  --fstype=none --part-name reserved
+part reserved1 --offset 8064s  --fixed-size 32K   --fstype=none --part-name reserved1
+part uboot_env --offset 8128s  --fixed-size 32K   --fstype=none --part-name uboot_env ${RK_UBOOT_ENV}
+part reserved2 --offset 8192s  --fixed-size 4096K --fstype=none --part-name reserved2
+part loader2   --offset 16384s --fixed-size 4096K --fstype=none --part-name loader2   --source rawcopy --sourceparams="file=u-boot.${UBOOT_SUFFIX}"
+part atf       --offset 24576s --fixed-size 4096K --fstype=none --part-name atf
+part /         --label rootfsA --active           --fstype=ext4 --part-name rootfsA   --source rootfs  --part-type ${ROOT_DPS} --mkfs-extraopts "-F -i 8192 -O ^64bit,^metadata_csum,^metadata_csum_seed,^orphan_file"
+
+bootloader --ptable gpt

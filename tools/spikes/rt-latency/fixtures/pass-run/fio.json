@@ -1,0 +1,20 @@
+fio: terminating on signal 2
+{
+  "fio version" : "fio-3.42",
+  "jobs" : [
+    {
+      "jobname" : "stream",
+      "error" : 0,
+      "read" : {
+        "io_bytes" : 24117248000000,
+        "bw_bytes" : 524288000,
+        "runtime" : 46000000
+      },
+      "write" : {
+        "io_bytes" : 0,
+        "bw_bytes" : 0,
+        "runtime" : 0
+      }
+    }
+  ]
+}

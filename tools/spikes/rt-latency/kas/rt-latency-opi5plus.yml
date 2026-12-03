@@ -1,0 +1,23 @@
+# Story 1.1 spike: SD-bootable PREEMPT_RT image for the Orange Pi 5 Plus. Same layers and pins as the product dev image.
+# Build it with ../build-image.sh (Docker). The SSH public key is passed from outside the repository:
+#   RT_SPIKE_AUTHORIZED_KEYS_FILE = "/path/to/id_ed25519.pub"
+header:
+  version: 14
+  includes:
+    - ../../../../yocto/kas/velora-dev.yml
+
+machine: orangepi-5-plus
+target: rt-spike-image
+
+repos:
+  meta-rt-spike:
+    path: tools/spikes/rt-latency/meta-rt-spike
+
+local_conf_header:
+  rt-spike: |
+    # Product-only boot argument replaced: the spike root is writable ("rw" is set with the root device, see u-boot-extlinux.bbappend).
+    VELORA_BOOTARGS_BASE = "noresume"
+    # The board's SPI flash holds the vendor U-Boot (2017.09-orangepi), which is likely what reads the SD card. Do not rely on it
+    # handling a mainline FIT image: boot a plain Image with an explicit FDT line in extlinux.conf (meta-rockchip's non-FIT path).
+    RK_KERNEL_FITIMAGE = "0"
+    KERNEL_IMAGETYPE = "Image"
